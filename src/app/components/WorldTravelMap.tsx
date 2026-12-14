@@ -64,11 +64,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
     coordinates: [-113.4938, 53.5461],
     description: "spawnpoint est. 2006",
   },
-  {
-    name: "Calgary, Canada",
-    coordinates: [-114.0719, 51.0447],
-    description: "i go here like 5x a year",
-  },
+  { name: "Calgary, Canada", coordinates: [-114.0719, 51.0447] },
   { name: "Vancouver, Canada", coordinates: [-123.1207, 49.2827] },
   { name: "Toronto, Canada", coordinates: [-79.3832, 43.6532] },
   { name: "Ottawa, Canada", coordinates: [-75.6972, 45.4215] },

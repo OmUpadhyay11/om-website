@@ -122,14 +122,13 @@ export default function ProjectsShowcase() {
       </header>
 
       <div id="projects-content">
-        <section className={styles.group} aria-labelledby="projects-featured-heading">
-          <h2 id="projects-featured-heading" className={styles.groupTitle}>Featured builds</h2>
-          <ul className={styles.grid}>
+        <div className={styles.group}>
+          <ul className={styles.grid} aria-label="Featured projects">
             {projects.slice(0, featuredCount).map((project, index) => (
               <ProjectCard key={project.slug} project={project} featured priority={index === 0} />
             ))}
           </ul>
-        </section>
+        </div>
         <section className={styles.group} aria-labelledby="projects-more-heading">
           <h2 id="projects-more-heading" className={styles.groupTitle}>More projects</h2>
           <ul className={styles.grid}>
