@@ -1,0 +1,207 @@
+.showcase {
+  --project-ink: #f5f4f8;
+  --project-muted: #b6b9c9;
+  --project-accent: #ff828c;
+  --project-line: #ffffff19;
+  --project-display: var(--font-libre-baskerville, "Libre Baskerville"), Georgia, serif;
+  --project-body: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+  padding-block: 0.75rem 1rem;
+  scroll-margin-top: 1.5rem;
+  color: var(--project-ink);
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 4.5vw, 3rem);
+  border: 1px solid #392e3c;
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(ellipse at 87% -12%, #432030, transparent 63%),
+    linear-gradient(125deg, #191924, #101117);
+}
+
+.hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #f8b8c419 1px, transparent 1px),
+    linear-gradient(#f8b8c419 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at 86% 20%, black, transparent 64%);
+  content: "";
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--project-accent);
+  font: 500 0.82rem / 1.45 var(--project-body);
+  letter-spacing: 0.015em;
+}
+
+.eyebrow::before {
+  width: 1.1rem;
+  height: 1px;
+  flex: none;
+  background: currentColor;
+  content: "";
+}
+
+.hero h1 {
+  margin: 0.65rem 0 0;
+  font: 700 clamp(2.55rem, 6.5vw, 4.2rem) / 1.08 var(--project-display);
+  letter-spacing: -0.045em;
+}
+
+.intro {
+  margin-top: 0.65rem;
+  color: var(--project-muted);
+  font: 400 clamp(0.95rem, 1.8vw, 1.07rem) / 1.6 var(--project-body);
+}
+
+.group {
+  margin-top: clamp(1.5rem, 4vw, 2.6rem);
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  font: 700 clamp(1.1rem, 2.5vw, 1.45rem) / 1.25 var(--project-display);
+  letter-spacing: -0.025em;
+}
+
+.groupTitle::after {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, #ff828c59, #ffffff15 68%);
+  content: "";
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid li {
+  min-width: 0;
+}
+
+.card {
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--project-line);
+  border-radius: 0.85rem;
+  background: linear-gradient(125deg, #191820, #111217);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: #ff828c9e;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--project-accent);
+  outline-offset: 3px;
+}
+
+.featured .card {
+  grid-template-rows: auto 1fr;
+}
+
+.compact .card {
+  grid-template-columns: minmax(0, 0.58fr) minmax(0, 1fr);
+  min-height: clamp(5.75rem, 12vw, 6.75rem);
+}
+
+.cover {
+  position: relative;
+  overflow: hidden;
+  background: #232431;
+}
+
+.featured .cover {
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--project-line);
+}
+
+.compact .cover {
+  border-inline-end: 1px solid var(--project-line);
+}
+
+.cover img {
+  object-fit: cover;
+  transition: transform 230ms ease;
+}
+
+.card:hover .cover img {
+  transform: scale(1.035);
+}
+
+.cardContent {
+  display: grid;
+  align-content: center;
+  padding: clamp(0.7rem, 1.8vw, 1rem);
+}
+
+.cardHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cardHeading h3 {
+  font: 700 calc(clamp(1rem, 2vw, 1.3rem) - 1pt) / 1.25 var(--project-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.featured .cardHeading h3 {
+  font-size: calc(clamp(1.3rem, 3vw, 1.72rem) - 1pt);
+}
+
+.arrow {
+  display: grid;
+  width: clamp(1.55rem, 4vw, 2rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #ff828c3d;
+  border-radius: 50%;
+  background: #ff828c0d;
+  color: var(--project-accent);
+}
+
+.card:hover .arrow,
+.card:focus-visible .arrow {
+  background: #ff828c29;
+}
+
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .cover img {
+    transition: none;
+  }
+
+  .card:hover .cover img {
+    transform: none;
+  }
+}

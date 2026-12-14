@@ -31,20 +31,11 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-html,
-body {
-  cursor: url("/cur116.cur"), auto;
+button,
+[role="button"] {
+  cursor: pointer;
 }
 
-a,
-button,
-[role="button"],
-input,
-textarea,
-select,
-label {
-  cursor: url("/cur116.cur"), pointer;
-}
 /* --- Logo ring animation --- */
 
 /* Spin with gentle fade-out for smoother motion */

@@ -8,6 +8,7 @@ import {
   JetBrains_Mono,
 } from "next/font/google";
 import "./globals.css";
+import GarageHost from "./components/garage/GarageHost";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -35,9 +36,27 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const title = "Om Upadhyay — Portfolio";
+const description = "Mechatronics engineering projects and experience by Om Upadhyay.";
+
 export const metadata: Metadata = {
-  title: "Om Upadhyay — Portfolio",
-  description: "Projects, experience, and writing by Om Upadhyay.",
+  metadataBase: new URL("https://omupadhyay.com"),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    title,
+    description,
+    images: [
+      {
+        url: "/ou-link-preview.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Om Upadhyay’s OU logo",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({
@@ -48,6 +67,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${libreBaskerville.variable} ${michroma.variable} ${chakraPetch.variable} ${jetbrainsMono.variable} antialiased bg-black text-white`}
       >
+        <GarageHost />
         {children}
       </body>
     </html>

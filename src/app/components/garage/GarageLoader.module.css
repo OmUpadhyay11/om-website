@@ -1,0 +1,94 @@
+.boot {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 43%, #142430 0%, #0c1118 48%, #07080a 79%);
+  font-family: var(--font-jetbrains), monospace;
+  transition: opacity ease-out;
+}
+
+.boot[data-ready="true"] { opacity: 0; }
+.boot[data-returning="true"] .panel { animation: appear 180ms ease-out 150ms both; }
+
+.panel {
+  width: min(384px, calc(100vw - 48px));
+  padding: clamp(18px, 5vw, 29px);
+  color: #b7cddd;
+  background:
+    linear-gradient(#85def7, #85def7) left top / 36px 2px no-repeat,
+    linear-gradient(#85def7, #85def7) right bottom / 36px 2px no-repeat,
+    rgba(8, 15, 23, 0.8);
+  border: 1px solid #335164;
+  box-shadow: 0 18px 70px #0006;
+}
+
+.header, .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+
+.header { color: #b8d5e5; }
+.header i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  background: #81def5;
+  box-shadow: 0 0 10px #81def599;
+}
+
+.diagram {
+  position: relative;
+  overflow: hidden;
+  margin: 24px 0 19px;
+  background:
+    linear-gradient(#81def511 1px, transparent 1px),
+    linear-gradient(90deg, #81def511 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.diagram svg { position: relative; z-index: 1; display: block; width: 100%; }
+.sweep {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28%;
+  background: linear-gradient(90deg, transparent, #81def531, transparent);
+  animation: scan 2.2s ease-in-out infinite;
+}
+
+.status { color: #e8f4fd; font-size: 14px; letter-spacing: 0.04em; }
+.track { height: 3px; margin: 12px 0 15px; overflow: hidden; background: #203746; }
+.track > div {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #387b99, #9ae9fc);
+  transform-origin: left center;
+  animation: signal 1.65s ease-in-out infinite;
+}
+.boot[data-ready="true"] .track > div { animation: none; }
+.boot[data-ready="true"] .sweep { animation-play-state: paused; }
+.footer { color: #90adbf; }
+
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scan {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(365%); }
+}
+@keyframes signal {
+  0% { transform: translateX(-27%) scaleX(0.27); }
+  60%, 100% { transform: translateX(100%) scaleX(0.32); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot { transition: none; }
+  .boot[data-returning="true"] .panel, .sweep, .track > div { animation: none; }
+  .track > div { transform: scaleX(0.34); }
+  .boot[data-ready="true"] .track > div { transform: none; }
+}

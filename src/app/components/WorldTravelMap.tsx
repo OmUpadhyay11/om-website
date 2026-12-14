@@ -1,32 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { geoDistance, geoGraticule10, geoOrthographic, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import Image from "next/image";
+import styles from "./WorldTravelMap.module.css";
 
 type TravelLocation = {
   name: string;
   coordinates: [number, number]; // [longitude, latitude]
+  visitDate?: string;
   description?: string;
   photos?: string[];
 };
 
 const MAP_WIDTH = 1000;
-const MAP_HEIGHT = 620;
+const MAP_HEIGHT = 760;
 const MIN_SCALE = 0.85;
 const MAX_SCALE = 7.5;
 const INITIAL_ZOOM_SCALE = 1.25;
-const BASE_GLOBE_SCALE = 230;
+const BASE_GLOBE_SCALE = 285;
 const INITIAL_ROTATION: [number, number] = [100, -28];
 const AUTO_ROTATE_DEG_PER_SEC = 4.76;
 const AUTO_ROTATE_MAX_ZOOM = MAP_WIDTH / (2 * BASE_GLOBE_SCALE);
-const DRAG_ROTATE_SENSITIVITY = 0.28;
-const INERTIA_DAMPING_PER_SEC = 3.1;
+const DRAG_ROTATE_SENSITIVITY = 0.15;
+const MIN_DRAG_ROTATE_SENSITIVITY = 0.04;
+const INERTIA_DAMPING_PER_SEC = 4.5;
 const MIN_INERTIA_SPEED = 10;
 // Coarser paths = fewer SVG segments per frame. Fixed value (no mid-spin switching).
 const PROJECTION_PRECISION = 2.15;
-const ZOOM_INTERVAL_FACTOR = 1.35;
+const WHEEL_ZOOM_SENSITIVITY = 0.005;
+const MAX_WHEEL_ZOOM_DELTA = 120;
+const ZOOM_INTERVAL_FACTOR = 1.45;
 const LABELS_AND_SPIN_OFFSET_INTERVALS = 2;
 const EARLIER_TRIGGER_FACTOR =
   Math.pow(ZOOM_INTERVAL_FACTOR, LABELS_AND_SPIN_OFFSET_INTERVALS);
@@ -37,13 +42,19 @@ const AUTO_ROTATE_STOP_ZOOM = Math.max(
 const PIN_LABELS_SHOW_ZOOM = AUTO_ROTATE_STOP_ZOOM;
 // Precompute once — recreating this every frame was wasted work.
 const GRATICULE = geoGraticule10();
-const COUNTRY_LABELS = [
-  { name: "Canada", coordinates: [-106, 57] as [number, number] },
-  { name: "USA", coordinates: [-97, 39] as [number, number] },
-  { name: "Mexico", coordinates: [-102, 23] as [number, number] },
-  { name: "Bahamas", coordinates: [-76.5, 24.5] as [number, number] },
-  { name: "India", coordinates: [78, 22.5] as [number, number] },
-  { name: "UAE", coordinates: [54.3, 24.2] as [number, number] },
+const COUNTRY_LABELS: {
+  name: string;
+  coordinates: [number, number];
+  offset?: [number, number];
+  align?: "start";
+}[] = [
+  { name: "Canada", coordinates: [-106, 57] },
+  { name: "USA", coordinates: [-97, 39] },
+  { name: "Mexico", coordinates: [-103, 26.5] },
+  // Give the smaller countries' text room beside their travel pins.
+  { name: "Bahamas", coordinates: [-76.5, 24.5], offset: [13, 5], align: "start" },
+  { name: "India", coordinates: [81.5, 23.5] },
+  { name: "UAE", coordinates: [54.3, 24.2], offset: [0, 24] },
 ];
 
 // Editable list of locations you've been to.
@@ -61,7 +72,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
   { name: "Vancouver, Canada", coordinates: [-123.1207, 49.2827] },
   { name: "Toronto, Canada", coordinates: [-79.3832, 43.6532] },
   { name: "Ottawa, Canada", coordinates: [-75.6972, 45.4215] },
-  { name: "Montreal, Canada", coordinates: [-73.5673, 45.5017] },
+  { name: "Montreal, Canada", coordinates: [-73.5673, 45.5017], visitDate: "Aug 2026" },
   {
     name: "Waterloo, Canada",
     coordinates: [-80.5204, 43.4643],
@@ -97,6 +108,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
   {
     name: "Hawaii, USA",
     coordinates: [-157.8583, 21.3069],
+    visitDate: "Jan 2026",
     photos: [
       "/gg_hawaii_pics/IMG_7434.jpeg",
       "/gg_hawaii_pics/IMG_7468.jpeg",
@@ -112,11 +124,12 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
       "/gg_hawaii_pics/IMG_7924.jpeg",
     ],
   },
-  { name: "Dubai, UAE", coordinates: [55.2708, 25.2048] },
+  { name: "Dubai, UAE", coordinates: [55.2708, 25.2048], visitDate: "Dec 2019" },
   { name: "Gujarat, India", coordinates: [72.5714, 23.0225] },
   {
     name: "Maharashtra, India",
     coordinates: [72.8777, 19.076],
+    visitDate: "Jul 2024",
     photos: [
       "/maharastra_pics_website/IMG_4010.jpeg",
       "/maharastra_pics_website/IMG_4018.jpeg",
@@ -129,6 +142,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
   {
     name: "Uttarakhand, India",
     coordinates: [79.0193, 30.0668],
+    visitDate: "Aug 2024",
     photos: [
       "/uttrakhand_pics_website/IMG_4248.jpeg",
       "/uttrakhand_pics_website/IMG_4255.jpeg",
@@ -153,6 +167,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
   {
     name: "Miami, USA",
     coordinates: [-80.1918, 25.7617],
+    visitDate: "Mar 2026",
     photos: [
       "/miami_pics_website/IMG_5883.jpeg",
       "/miami_pics_website/IMG_8465.jpeg",
@@ -166,6 +181,7 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
   {
     name: "The Bahamas",
     coordinates: [-77.3554, 25.0443],
+    visitDate: "Apr 2026",
     photos: [
       "/bahamas_pics_website/IMG_6176.jpeg",
       "/bahamas_pics_website/IMG_6326.jpeg",
@@ -177,12 +193,13 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
       "/bahamas_pics_website/IMG_8820.jpg",
     ],
   },
-  { name: "Cancun, Mexico", coordinates: [-86.8515, 21.1619] },
+  { name: "Cancun, Mexico", coordinates: [-86.8515, 21.1619], visitDate: "Dec 2023" },
   { name: "Puerto Vallarta, Mexico", coordinates: [-105.2306, 20.6534] },
   { name: "Seattle, USA", coordinates: [-122.3321, 47.6062] },
   {
     name: "Yellowstone, USA",
     coordinates: [-110.5885, 44.4279],
+    visitDate: "Jul 2025",
     photos: [
       "/yellowstone_pics_website/IMG_6351.jpeg",
       "/yellowstone_pics_website/IMG_6377.jpeg",
@@ -203,12 +220,78 @@ const TRAVEL_LOCATIONS: TravelLocation[] = [
       "/yellowstone_pics_website/IMG_6767.jpeg",
     ],
   },
-  { name: "San Francisco, USA", coordinates: [-122.4194, 37.7749] },
-  { name: "Los Angeles, USA", coordinates: [-118.2437, 34.0522] },
-  { name: "Las Vegas, USA", coordinates: [-115.1398, 36.1699] },
+  { name: "San Francisco, USA", coordinates: [-122.4194, 37.7749], visitDate: "Aug 2022" },
+  { name: "Los Angeles, USA", coordinates: [-118.2437, 34.0522], visitDate: "Jul 2019" },
+  { name: "Las Vegas, USA", coordinates: [-115.1398, 36.1699], visitDate: "Dec 2018" },
+  { name: "New York City, USA", coordinates: [-74.0060, 40.7128], visitDate: "Aug 2026" },
+  { name: "Boston, USA", coordinates: [-71.0589, 42.3601], visitDate: "Aug 2026" },
+  { name: "Philadelphia, USA", coordinates: [-75.1652, 39.9526], visitDate: "Aug 2026" },
 ];
 
-export default function WorldTravelMap() {
+type PhotoSize = "thumbnail" | "large";
+
+function photoVariant(path: string, size: PhotoSize) {
+  return `/travel-photos/${size}${path}.webp`;
+}
+
+function isOverGlobe(clientX: number, clientY: number, rect: DOMRect, radius: number) {
+  if (!rect.width || !rect.height) return false;
+  const x = ((clientX - rect.left) / rect.width) * MAP_WIDTH;
+  const y = ((clientY - rect.top) / rect.height) * MAP_HEIGHT;
+  if (x < 0 || x > MAP_WIDTH || y < 0 || y > MAP_HEIGHT) return false;
+
+  const dx = x - MAP_WIDTH / 2;
+  const dy = y - MAP_HEIGHT / 2;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+function touchDistance(positions: Map<number, [number, number]>) {
+  const [first, second] = Array.from(positions.values());
+  return first && second ? Math.hypot(first[0] - second[0], first[1] - second[1]) : null;
+}
+
+function TravelPhotoImage({
+  path,
+  size,
+  alt,
+  eager = false,
+  crop = false,
+  onLoad,
+}: {
+  path: string;
+  size: PhotoSize;
+  alt: string;
+  eager?: boolean;
+  crop?: boolean;
+  onLoad?: () => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
+
+  return (
+    <Image
+      src={useOriginal ? path : photoVariant(path, size)}
+      alt={alt}
+      fill
+      unoptimized
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager && size === "large" ? "high" : undefined}
+      className={`${styles.photoImage} ${crop ? "object-cover" : "object-contain"}`}
+      data-loaded={loaded}
+      onLoad={() => {
+        setLoaded(true);
+        onLoad?.();
+      }}
+      onError={() => setUseOriginal(true)}
+    />
+  );
+}
+
+export default function WorldTravelMap({ galleryId }: { galleryId: string }) {
+  const oceanId = `${galleryId}-ocean`;
+  const landId = `${galleryId}-land`;
+  const atmosphereId = `${galleryId}-atmosphere`;
+  const rimId = `${galleryId}-rim`;
   const [land, setLand] = useState<GeoJSON.Feature | null>(null);
   const [borders, setBorders] = useState<GeoJSON.MultiLineString | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<TravelLocation | null>(null);
@@ -220,6 +303,8 @@ export default function WorldTravelMap() {
   const [rotation, setRotation] = useState<[number, number]>(INITIAL_ROTATION);
   const [tabVisible, setTabVisible] = useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [focusInMap, setFocusInMap] = useState(false);
+  const globeRadius = BASE_GLOBE_SCALE * zoomScale;
 
   const selectedPhotoList = selectedLocation?.photos ?? [];
   const selectedPhotoIndex = selectedPhoto ? selectedPhotoList.indexOf(selectedPhoto) : -1;
@@ -240,6 +325,13 @@ export default function WorldTravelMap() {
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const mousePositionRef = useRef<[number, number] | null>(null);
+  const mouseOverGlobeRef = useRef(false);
+  const touchPositionsRef = useRef(new Map<number, [number, number]>());
+  const pinchDistanceRef = useRef<number | null>(null);
+  const activeMarkerRef = useRef<SVGGElement | null>(null);
+  const activeThumbnailRef = useRef<HTMLButtonElement | null>(null);
+  const warmedPhotosRef = useRef(new Set<string>());
   const dragStateRef = useRef<{
     pointerId: number;
     startX: number;
@@ -259,6 +351,7 @@ export default function WorldTravelMap() {
     isFlinging: false,
     zoomScale: INITIAL_ZOOM_SCALE,
     hasOpenModal: false,
+    focusInMap: false,
     tabVisible: true,
     prefersReducedMotion: false,
   });
@@ -353,6 +446,7 @@ export default function WorldTravelMap() {
       isFlinging,
       zoomScale,
       hasOpenModal: !!selectedLocation || !!selectedPhoto,
+      focusInMap,
       tabVisible,
       prefersReducedMotion,
     };
@@ -363,6 +457,7 @@ export default function WorldTravelMap() {
     zoomScale,
     selectedLocation,
     selectedPhoto,
+    focusInMap,
     tabVisible,
     prefersReducedMotion,
   ]);
@@ -381,6 +476,8 @@ export default function WorldTravelMap() {
         !state.isDragging &&
         !state.isFlinging &&
         state.zoomScale < AUTO_ROTATE_STOP_ZOOM &&
+        !mouseOverGlobeRef.current &&
+        !state.focusInMap &&
         !state.hasOpenModal;
 
       if (!shouldAutoRotate) {
@@ -411,74 +508,43 @@ export default function WorldTravelMap() {
     return () => window.cancelAnimationFrame(frameId);
   }, []);
 
-  useEffect(() => {
-    if (!selectedLocation?.photos?.length) return;
-    const photos = selectedLocation.photos;
-    // Prime the first row (up to 4) immediately so the grid paints fast; stagger the rest
-    // so we do not burst-download every full-resolution file at once.
-    const immediate = Math.min(4, photos.length);
-    for (let i = 0; i < immediate; i += 1) {
-      const preloader = new window.Image();
-      preloader.src = photos[i];
-    }
-    let cancelled = false;
-    const schedule = (fn: () => void) => {
-      if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(fn, { timeout: 900 });
-      } else {
-        window.setTimeout(fn, 48);
-      }
-    };
-    const preloadFrom = (start: number) => {
-      if (cancelled || start >= photos.length) return;
-      const preloader = new window.Image();
-      preloader.src = photos[start];
-      schedule(() => preloadFrom(start + 1));
-    };
-    if (photos.length > immediate) schedule(() => preloadFrom(immediate));
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedLocation]);
-
-  useEffect(() => {
-    if (!selectedPhotoList.length || selectedPhotoIndex < 0) return;
+  function warmAdjacentPhotos() {
+    if (selectedPhotoList.length < 2 || selectedPhotoIndex < 0) return;
     const nextIndex = (selectedPhotoIndex + 1) % selectedPhotoList.length;
     const prevIndex =
       (selectedPhotoIndex - 1 + selectedPhotoList.length) % selectedPhotoList.length;
+    const warmed = warmedPhotosRef.current;
+    if (selectedPhoto) warmed.add(photoVariant(selectedPhoto, "large"));
     [selectedPhotoList[nextIndex], selectedPhotoList[prevIndex]].forEach((src) => {
+      const url = photoVariant(src, "large");
+      if (warmed.has(url)) return;
+      warmed.add(url);
       const preloader = new window.Image();
-      preloader.src = src;
+      preloader.fetchPriority = "low";
+      preloader.onerror = () => warmed.delete(url);
+      preloader.src = url;
     });
-  }, [selectedPhotoIndex, selectedPhotoList]);
+  }
 
   const projection = useMemo(
     () =>
       geoOrthographic()
         .translate([MAP_WIDTH / 2, MAP_HEIGHT / 2])
-        .scale(BASE_GLOBE_SCALE * zoomScale)
+        .scale(globeRadius)
         .rotate([rotation[0], rotation[1], 0])
         .clipAngle(90)
         .precision(PROJECTION_PRECISION),
-    [rotation, zoomScale],
+    [rotation, globeRadius],
   );
 
   const path = useMemo(() => geoPath(projection), [projection]);
-  const spherePath = useMemo(() => path({ type: "Sphere" }) ?? "", [path]);
-  const spinning = isDragging || isFlinging;
-  // Drop graticule while spinning — land + pins are what you track, and the grid is extra SVG work.
-  const graticulePath = useMemo(
-    () => (spinning ? "" : path(GRATICULE) ?? ""),
-    [path, spinning],
-  );
+  const graticulePath = useMemo(() => path(GRATICULE) ?? "", [path]);
   const landPath = useMemo(() => (land ? path(land) ?? "" : ""), [land, path]);
-  // Country borders are the expensive mesh. Skip them while the globe is moving,
-  // and at default zoom — silhouette + pins read fine without them.
-  const showBorders = !spinning && zoomScale >= PIN_LABELS_SHOW_ZOOM;
   const bordersPath = useMemo(
-    () => (showBorders && borders ? path(borders) ?? "" : ""),
-    [borders, path, showBorders],
+    () => (borders ? path(borders) ?? "" : ""),
+    [borders, path],
   );
+  const showCityLabels = zoomScale >= PIN_LABELS_SHOW_ZOOM;
 
   const projectedPins = useMemo(() => {
     const center: [number, number] = [-rotation[0], -rotation[1]];
@@ -499,24 +565,71 @@ export default function WorldTravelMap() {
   }, [projection, rotation]);
 
   const projectedCountryLabels = useMemo(() => {
-    if (spinning) return [];
+    if (showCityLabels) return [];
     const center: [number, number] = [-rotation[0], -rotation[1]];
 
-    return COUNTRY_LABELS.map((label) => ({
-      ...label,
-      point: projection(label.coordinates),
-      isFrontFacing: geoDistance(label.coordinates, center) <= Math.PI / 2,
-    })).filter(
-      (
-        item,
-      ): item is {
-        name: string;
-        coordinates: [number, number];
-        point: [number, number];
-        isFrontFacing: true;
-      } => !!item.point && item.isFrontFacing,
-    );
-  }, [projection, rotation, spinning]);
+    return COUNTRY_LABELS.flatMap((label) => {
+      if (geoDistance(label.coordinates, center) > Math.PI / 2) return [];
+      const point = projection(label.coordinates);
+      return point ? [{ ...label, point }] : [];
+    });
+  }, [projection, rotation, showCityLabels]);
+
+  const labeledPins = useMemo(() => {
+    const labels = new Map<string, { dx: number; dy: number; leader?: [number, number] }>();
+    if (!showCityLabels) return labels;
+    const visiblePins = projectedPins
+      .filter(({ point: [x, y] }) => x >= 0 && x <= MAP_WIDTH && y >= 0 && y <= MAP_HEIGHT)
+      .sort((a, b) => Number(!!b.location.photos?.length) - Number(!!a.location.photos?.length));
+    const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
+    for (const { location, point: [x, y] } of visiblePins) {
+      const halfWidth = location.name.split(",")[0].length * 3.6;
+      const side = halfWidth + 15;
+      const tryPlaceLabel = ([dx, dy]: number[]) => {
+        const box = {
+          left: x + dx - halfWidth,
+          right: x + dx + halfWidth,
+          top: y + dy - 13,
+          bottom: y + dy + 4,
+        };
+        if (box.left < 0 || box.right > MAP_WIDTH || box.top < 0 || box.bottom > MAP_HEIGHT) return false;
+        if (boxes.some((other) =>
+          box.left < other.right + 4 && box.right > other.left - 4 &&
+          box.top < other.bottom && box.bottom > other.top,
+        )) return false;
+        if (visiblePins.some(({ point: [px, py] }) =>
+          box.left < px + 10 && box.right > px - 10 &&
+          box.top < py + 10 && box.bottom > py - 10,
+        )) return false;
+        const leader: [number, number] | undefined = Math.abs(dx) > side || dy > 24 || dy < -14
+          ? [dx - Math.sign(dx) * (halfWidth + 2), dy - (dx !== 0 ? 4 : dy > 0 ? 13 : -5)]
+          : undefined;
+        labels.set(location.name, { dx, dy, leader });
+        boxes.push(box);
+        return true;
+      };
+
+      const placed = [
+        [0, 24], [0, -14], [side, 4], [-side, 4],
+        [side, 21], [-side, 21], [side, -13], [-side, -13],
+        [0, 38], [0, -32], [side + 20, 4], [-side - 20, 4],
+        [side + 16, 34], [-side - 16, 34], [side + 16, -24], [-side - 16, -24],
+        [0, 50], [0, -45],
+      ].some(tryPlaceLabel);
+      if (placed) continue;
+
+      // In dense areas, extend the callout instead of making a city name disappear.
+      for (let distance = 36; distance <= 180; distance += 18) {
+        const outer = side + distance;
+        if ([
+          [0, 24 + distance], [0, -14 - distance], [outer, 4], [-outer, 4],
+          [outer, 4 + distance], [-outer, 4 + distance],
+          [outer, 4 - distance], [-outer, 4 - distance],
+        ].some(tryPlaceLabel)) break;
+      }
+    }
+    return labels;
+  }, [projectedPins, showCityLabels]);
 
   useEffect(() => {
     if (isInView) return;
@@ -527,48 +640,128 @@ export default function WorldTravelMap() {
     const svgEl = svgRef.current;
     if (!svgEl) return;
 
+    const syncGlobeHover = () => {
+      const position = mousePositionRef.current;
+      mouseOverGlobeRef.current =
+        !!position && isOverGlobe(...position, svgEl.getBoundingClientRect(), globeRadius);
+    };
+
     const wheelHandler = (event: WheelEvent) => {
       const rect = svgEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-
-      // Convert mouse position from rendered pixels to SVG viewBox coordinates.
-      const x = ((event.clientX - rect.left) / rect.width) * MAP_WIDTH;
-      const y = ((event.clientY - rect.top) / rect.height) * MAP_HEIGHT;
-      const cx = MAP_WIDTH / 2;
-      const cy = MAP_HEIGHT / 2;
-      const globeRadius = BASE_GLOBE_SCALE * zoomScale;
-      const isOnGlobe = (x - cx) * (x - cx) + (y - cy) * (y - cy) <= globeRadius * globeRadius;
-
-      if (!isOnGlobe) return;
-
+      if (!isOverGlobe(event.clientX, event.clientY, rect, globeRadius)) return;
       event.preventDefault();
       event.stopPropagation();
+      // Normalize line/page wheel events and keep a single large event from jumping to a zoom limit.
+      const { deltaMode, deltaY } = event;
+      const pixelsPerUnit =
+        deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+        deltaMode === WheelEvent.DOM_DELTA_PAGE ? rect.height : 1;
+      const delta = Math.min(MAX_WHEEL_ZOOM_DELTA, Math.max(-MAX_WHEEL_ZOOM_DELTA, deltaY * pixelsPerUnit));
       setZoomScale((prev) => {
-        const next = prev * Math.exp(-event.deltaY * 0.0025);
+        const next = prev * Math.exp(-delta * WHEEL_ZOOM_SENSITIVITY);
         return Math.min(MAX_SCALE, Math.max(MIN_SCALE, next));
       });
     };
 
+    // The globe can move or change size under a stationary mouse.
+    syncGlobeHover();
+    window.addEventListener("scroll", syncGlobeHover, { capture: true, passive: true });
+    window.addEventListener("resize", syncGlobeHover);
     svgEl.addEventListener("wheel", wheelHandler, { passive: false });
-    return () => svgEl.removeEventListener("wheel", wheelHandler);
-  }, [zoomScale]);
+    return () => {
+      window.removeEventListener("scroll", syncGlobeHover, true);
+      window.removeEventListener("resize", syncGlobeHover);
+      svgEl.removeEventListener("wheel", wheelHandler);
+    };
+  }, [globeRadius]);
+
+  function updateGlobeHover(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.pointerType !== "mouse") return;
+    mousePositionRef.current = [event.clientX, event.clientY];
+    mouseOverGlobeRef.current = isOverGlobe(
+      event.clientX,
+      event.clientY,
+      event.currentTarget.getBoundingClientRect(),
+      globeRadius,
+    );
+  }
 
   function zoomBy(factor: number) {
     setZoomScale((prev) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev * factor)));
-  }
-
-  function zoomIn() {
-    zoomBy(1.35);
-  }
-
-  function zoomOut() {
-    zoomBy(0.84);
   }
 
   function resetView() {
     stopFling();
     setZoomScale(INITIAL_ZOOM_SCALE);
     setRotation(INITIAL_ROTATION);
+  }
+
+  function handleMapKeys(event: React.KeyboardEvent<SVGSVGElement>) {
+    if (selectedLocation || event.ctrlKey || event.metaKey || event.altKey) return;
+    switch (event.key) {
+      case "+":
+      case "=":
+        zoomBy(ZOOM_INTERVAL_FACTOR);
+        break;
+      case "-":
+        zoomBy(1 / ZOOM_INTERVAL_FACTOR);
+        break;
+      case "0":
+        resetView();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  function trackTouchStart(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.pointerType !== "touch" || selectedLocation) return;
+    const positions = touchPositionsRef.current;
+    positions.set(event.pointerId, [event.clientX, event.clientY]);
+    const distance = touchDistance(positions);
+    if (distance === null) return;
+
+    // Both touches belong to the pinch, even if a finger landed on a pin.
+    stopFling();
+    dragStateRef.current = null;
+    pendingRotationRef.current = null;
+    lastMoveRef.current = null;
+    pinchDistanceRef.current = distance;
+    setIsDragging(true);
+    positions.forEach((_, id) => event.currentTarget.setPointerCapture(id));
+  }
+
+  function movePointer(event: React.PointerEvent<SVGSVGElement>) {
+    updateGlobeHover(event);
+    const positions = touchPositionsRef.current;
+    if (event.pointerType === "touch" && positions.has(event.pointerId)) {
+      positions.set(event.pointerId, [event.clientX, event.clientY]);
+      const previousDistance = pinchDistanceRef.current;
+      if (previousDistance !== null) {
+        const distance = touchDistance(positions);
+        if (distance !== null) {
+          if (previousDistance > 0 && distance > 0) zoomBy(distance / previousDistance);
+          pinchDistanceRef.current = distance;
+        }
+        return;
+      }
+    }
+    dragGlobe(event);
+  }
+
+  function endPointer(event: React.PointerEvent<SVGSVGElement>) {
+    const positions = touchPositionsRef.current;
+    if (positions.delete(event.pointerId) && pinchDistanceRef.current !== null) {
+      if (!positions.size) {
+        pinchDistanceRef.current = null;
+        setIsDragging(false);
+      } else {
+        pinchDistanceRef.current = touchDistance(positions) ?? pinchDistanceRef.current;
+      }
+      return;
+    }
+    endDrag(event);
   }
 
   function normalizeLongitude(value: number) {
@@ -579,7 +772,7 @@ export default function WorldTravelMap() {
   }
 
   function startDrag(event: React.PointerEvent<SVGSVGElement>) {
-    if (selectedLocation) return;
+    if (selectedLocation || (event.pointerType === "touch" && pinchDistanceRef.current !== null)) return;
     stopFling();
     movedDuringPointerRef.current = false;
     lastMoveRef.current = {
@@ -607,7 +800,7 @@ export default function WorldTravelMap() {
     if (Math.abs(dx) + Math.abs(dy) > 2) movedDuringPointerRef.current = true;
     const normalizedZoom = Math.max(zoomScale, 1);
     const effectiveSensitivity = Math.max(
-      0.08,
+      MIN_DRAG_ROTATE_SENSITIVITY,
       DRAG_ROTATE_SENSITIVITY / Math.pow(normalizedZoom, 0.72),
     );
 
@@ -689,140 +882,83 @@ export default function WorldTravelMap() {
     flingFrameRef.current = window.requestAnimationFrame(tick);
   }
 
-  function selectLocation(location: TravelLocation) {
+  function selectLocation(location: TravelLocation, marker: SVGGElement) {
+    activeMarkerRef.current = marker;
     setSelectedLocation(location);
   }
 
+  const closeLocation = useCallback(() => {
+    setSelectedPhoto(null);
+    setSelectedLocation(null);
+    activeThumbnailRef.current = null;
+  }, []);
+
+  const locationOpen = selectedLocation !== null;
+  const photoOpen = selectedPhoto !== null;
+
+  useEffect(() => {
+    if (!locationOpen) {
+      activeMarkerRef.current?.focus({ preventScroll: true });
+      activeMarkerRef.current = null;
+    } else if (!photoOpen) {
+      activeThumbnailRef.current?.focus({ preventScroll: true });
+      activeThumbnailRef.current = null;
+    }
+  }, [locationOpen, photoOpen]);
+
+  useEffect(() => {
+    if (!locationOpen) return;
+
+    function dismissGalleryOverlay(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+
+      if (photoOpen) setSelectedPhoto(null);
+      else closeLocation();
+    }
+
+    // Let the gallery dismiss its current layer before the page shortcut runs.
+    document.addEventListener("keydown", dismissGalleryOverlay, true);
+    return () => document.removeEventListener("keydown", dismissGalleryOverlay, true);
+  }, [locationOpen, photoOpen, closeLocation]);
+
   return (
-    <div className="mt-5">
-      <div className="mb-3 text-center">
-        <p
-          className="text-[18px] tracking-[0.12em] uppercase text-white md:text-[22px]"
-          style={{ fontFamily: "var(--font-michroma)" }}
-        >
-          Global Gallery
-        </p>
-        <p
-          className="mt-1 text-[13px] text-white/90 md:text-sm"
-          style={{ fontFamily: "var(--font-chakra)" }}
-        >
-          <span className="relative -top-[2px] mr-1 inline-block leading-none text-[21px]">🗺️</span>
-          Click on the pins to see Earth through my lens{" "}
-          <span className="relative -top-[2px] inline-block leading-none text-[21px]">📷</span>
-        </p>
-      </div>
+    <section className={styles.gallery} aria-labelledby={`${galleryId}-heading`}>
+      <header className={styles.heading}>
+        <h2 id={`${galleryId}-heading`}>Global Gallery</h2>
+      </header>
+      <p className="sr-only" id={`${galleryId}-keys`}>Use plus and minus to zoom, or 0 to reset the view.</p>
 
-      <div ref={mapContainerRef} className="relative mt-2 overscroll-contain">
-        <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={zoomOut}
-            className="rounded-md border border-white/20 bg-zinc-900/80 px-2 py-1 text-sm text-white transition hover:border-cyan-200/60 hover:text-cyan-100"
-            aria-label="Zoom out map"
-          >
-            -
-          </button>
-          <button
-            type="button"
-            onClick={zoomIn}
-            className="rounded-md border border-white/20 bg-zinc-900/80 px-2 py-1 text-sm text-white transition hover:border-cyan-200/60 hover:text-cyan-100"
-            aria-label="Zoom in map"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            onClick={resetView}
-            className="rounded-md border border-white/20 bg-zinc-900/80 px-2 py-1 text-[12px] text-white transition hover:border-cyan-200/60 hover:text-cyan-100"
-            aria-label="Reset map view"
-          >
-            Reset
-          </button>
-        </div>
-
+      <div ref={mapContainerRef} className={styles.stage}>
         {selectedLocation && (
           <div
             className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-4"
-            onClick={() => {
-              setSelectedPhoto(null);
-              setSelectedLocation(null);
-            }}
+            onClick={closeLocation}
+            inert={photoOpen}
           >
             <div
-              className={`rounded-xl border border-cyan-300/35 bg-zinc-900/95 p-4 shadow-[0_0_26px_rgba(34,211,238,0.18)] ${
-                hasPhotoGallery ? "w-[75%] max-w-5xl" : "w-full max-w-md"
+              role="dialog"
+              aria-label={selectedLocation.name}
+              className={`max-h-full overflow-y-auto rounded-xl border border-cyan-300/35 bg-[#0c1723] p-4 shadow-[0_0_26px_rgba(34,211,238,0.18)] ${
+                hasPhotoGallery ? "w-full max-w-5xl md:w-[75%]" : "w-full max-w-md"
               }`}
               onClick={(event) => event.stopPropagation()}
             >
               <div className="relative mb-3 flex items-center justify-center px-12 md:px-16">
-                <p
-                  className="text-center text-[15px] tracking-[0.06em] text-white md:text-[17px]"
-                  style={{ fontFamily: "var(--font-michroma)" }}
-                >
+                <p className={`${styles.locationTitle} text-center text-[15px] text-white md:text-[17px]`}>
                   {selectedLocation.name}
-                  {selectedLocation.name === "Hawaii, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Jan 2026
+                  {selectedLocation.visitDate && (
+                    <span className={`${styles.locationDate} text-[13px] font-medium text-white/85 md:text-[15px]`}>
+                      {" • "}{selectedLocation.visitDate}
                     </span>
-                  ) : selectedLocation.name === "Miami, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Mar 2026
-                    </span>
-                  ) : selectedLocation.name === "The Bahamas" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Apr 2026
-                    </span>
-                  ) : selectedLocation.name === "Maharashtra, India" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Jul 2024
-                    </span>
-                  ) : selectedLocation.name === "Uttarakhand, India" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Aug 2024
-                    </span>
-                  ) : selectedLocation.name === "Yellowstone, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Jul 2025
-                    </span>
-                  ) : selectedLocation.name === "Cancun, Mexico" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Dec 2023
-                    </span>
-                  ) : selectedLocation.name === "San Francisco, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Aug 2022
-                    </span>
-                  ) : selectedLocation.name === "Dubai, UAE" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Dec 2019
-                    </span>
-                  ) : selectedLocation.name === "Los Angeles, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Jul 2019
-                    </span>
-                  ) : selectedLocation.name === "Las Vegas, USA" ? (
-                    <span className="text-[13px] font-medium text-white/85 md:text-[15px]">
-                      {" "}
-                      • Dec 2018
-                    </span>
-                  ) : null}
+                  )}
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedPhoto(null);
-                    setSelectedLocation(null);
-                  }}
+                  autoFocus
+                  onClick={closeLocation}
                   className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md border border-white/20 px-2 py-1 text-xs text-white/90 transition hover:border-cyan-200/60 hover:text-white"
                 >
                   Close
@@ -834,27 +970,26 @@ export default function WorldTravelMap() {
                     <button
                       key={photoPath}
                       type="button"
-                      onClick={() => setSelectedPhoto(photoPath)}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-white/15 bg-zinc-800/70"
+                      onClick={(event) => {
+                        activeThumbnailRef.current = event.currentTarget;
+                        setSelectedPhoto(photoPath);
+                      }}
+                      className="relative aspect-[4/3] overflow-hidden rounded-lg border border-white/15 bg-zinc-800/70"
                       aria-label={`Open ${selectedLocation.name} photo ${index + 1}`}
                     >
-                      <Image
-                        src={photoPath}
+                      <TravelPhotoImage
+                        path={photoPath}
+                        size="thumbnail"
                         alt={`${selectedLocation.name} photo ${index + 1}`}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        sizes="(min-width: 1024px) 14vw, (min-width: 768px) 20vw, 42vw"
-                        quality={65}
-                        priority={index < 4}
-                        loading={index < 4 ? "eager" : "lazy"}
+                        eager={index < 4}
+                        crop
                       />
                     </button>
                   ))}
                 </div>
               ) : (
                 <p className="text-center text-xs text-white/75 md:text-sm">
-                  {selectedLocation.description ??
-                    "Om didn't add anything here yet lol"}
+                  {selectedLocation.description ?? "Nothing here yet..."}
                 </p>
               )}
             </div>
@@ -866,7 +1001,9 @@ export default function WorldTravelMap() {
             onClick={() => setSelectedPhoto(null)}
           >
             <div
-              className="relative w-[75%] max-w-5xl rounded-xl border border-white/20 bg-zinc-950/95 p-3"
+              role="dialog"
+              aria-label="Travel photo"
+              className="relative h-full max-h-[85dvh] w-full max-w-5xl rounded-xl border border-white/20 bg-zinc-950/95 p-3 sm:w-[75%]"
               onClick={(event) => event.stopPropagation()}
             >
               {selectedPhotoList.length > 1 && (
@@ -891,168 +1028,167 @@ export default function WorldTravelMap() {
               )}
               <button
                 type="button"
+                autoFocus
                 onClick={() => setSelectedPhoto(null)}
                 className="absolute right-3 top-3 z-10 rounded-md border border-white/20 bg-zinc-900/80 px-2 py-1 text-xs text-white/90 transition hover:border-cyan-200/60 hover:text-white"
               >
                 Close
               </button>
-              <img
-                src={selectedPhoto}
-                alt="Selected travel photo"
-                className="max-h-[85vh] w-full rounded-lg object-contain"
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-              />
+              <div key={selectedPhoto} className="relative h-full overflow-hidden rounded-lg">
+                <TravelPhotoImage path={selectedPhoto} size="thumbnail" alt="" eager />
+                <TravelPhotoImage
+                  path={selectedPhoto}
+                  size="large"
+                  alt="Selected travel photo"
+                  eager
+                  onLoad={warmAdjacentPhotos}
+                />
+              </div>
             </div>
           </div>
         )}
 
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-          className={`h-auto w-full touch-none select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
-          onPointerDown={startDrag}
-          onPointerMove={dragGlobe}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-        >
-          <defs>
-            <radialGradient id="globeOcean" cx="35%" cy="28%" r="80%">
-              <stop offset="0%" stopColor="#2b5b9c" />
-              <stop offset="45%" stopColor="#16335f" />
-              <stop offset="100%" stopColor="#0a1327" />
-            </radialGradient>
-          </defs>
+        <div className={styles.viewport}>
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+            role="group"
+            aria-label="Interactive travel globe"
+            aria-describedby={`${galleryId}-keys`}
+            tabIndex={selectedLocation ? -1 : 0}
+            className={`h-auto w-full touch-none select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+            onKeyDown={handleMapKeys}
+            onPointerDownCapture={trackTouchStart}
+            onPointerDown={startDrag}
+            onPointerMove={movePointer}
+            onPointerUp={endPointer}
+            onPointerCancel={endPointer}
+            onPointerEnter={updateGlobeHover}
+            onPointerLeave={(event) => {
+              if (event.pointerType !== "mouse") return;
+              mousePositionRef.current = null;
+              mouseOverGlobeRef.current = false;
+            }}
+            onFocus={(event) => setFocusInMap(event.target.matches(":focus-visible"))}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocusInMap(false);
+            }}
+          >
+            <defs>
+              <radialGradient id={oceanId} cx="35%" cy="26%" r="74%">
+                <stop offset="0" stopColor="#21546b" />
+                <stop offset="0.57" stopColor="#123549" />
+                <stop offset="1" stopColor="#080e20" />
+              </radialGradient>
+              <linearGradient id={landId} x1="13%" y1="0%" x2="88%" y2="100%" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#75b9ad" />
+                <stop offset="0.58" stopColor="#367774" />
+                <stop offset="1" stopColor="#19454e" />
+              </linearGradient>
+              <radialGradient id={atmosphereId}>
+                <stop offset="0.93" stopColor="#5ccfea" stopOpacity="0" />
+                <stop offset="0.95" stopColor="#5ccfea" stopOpacity="0.34" />
+                <stop offset="1" stopColor="#5ccfea" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id={rimId} x2="85%" y2="100%">
+                <stop stopColor="#b0f3ff" />
+                <stop offset="0.55" stopColor="#529ab8" />
+                <stop offset="1" stopColor="#29485f" />
+              </linearGradient>
+            </defs>
 
-          {/* Soft shadow without SVG filters (filters reflow every path change). */}
-          <ellipse
-            cx={MAP_WIDTH / 2}
-            cy={MAP_HEIGHT / 2 + 14}
-            rx={BASE_GLOBE_SCALE * zoomScale * 0.98}
-            ry={BASE_GLOBE_SCALE * zoomScale * 0.92}
-            fill="rgba(3,7,18,0.45)"
-            className="pointer-events-none"
-          />
+            <g aria-hidden="true">
+              <circle cx={MAP_WIDTH / 2} cy={MAP_HEIGHT / 2} r={globeRadius + 20} fill={`url(#${atmosphereId})`} />
+              {zoomScale <= INITIAL_ZOOM_SCALE && (
+                <circle cx={MAP_WIDTH / 2} cy={MAP_HEIGHT / 2} r={globeRadius + 17} fill="none" stroke="#76c0d34f" strokeWidth="1" strokeDasharray="1 9" />
+              )}
+              <circle cx={MAP_WIDTH / 2} cy={MAP_HEIGHT / 2} r={globeRadius} fill={`url(#${oceanId})`} stroke={`url(#${rimId})`} strokeWidth="1.8" />
+              <path d={graticulePath} fill="none" stroke="#7bb6cd" strokeOpacity={0.27} strokeWidth={0.7} />
 
-          <path
-            d={spherePath}
-            fill="url(#globeOcean)"
-            stroke="#4a6598"
-            strokeWidth={1.6}
-          />
-          <path d={graticulePath} fill="none" stroke="#6484bd" strokeOpacity={0.24} strokeWidth={0.55} />
-
-          {landPath ? (
-            <path
-              d={landPath}
-              fill="#1b2a46"
-              stroke="#5f79ac"
-              strokeWidth={0.52}
-            />
-          ) : null}
-          {bordersPath ? (
-            <path
-              d={bordersPath}
-              fill="none"
-              stroke="#5f79ac"
-              strokeOpacity={0.72}
-              strokeWidth={0.36}
-            />
-          ) : null}
-
-          {projectedCountryLabels.map((label) => (
-            <text
-              key={label.name}
-              x={label.point[0]}
-              y={label.point[1]}
-              textAnchor="middle"
-              className="pointer-events-none select-none"
-              fill="rgba(220,238,255,0.9)"
-              fontSize={Math.max(11, 12.5 / Math.sqrt(Math.max(zoomScale, 1)))}
-              fontWeight={600}
-              letterSpacing="0.02em"
-              stroke="rgba(9,16,32,0.88)"
-              strokeWidth={2.4}
-              paintOrder="stroke"
-            >
-              {label.name}
-            </text>
-          ))}
-
-          {projectedPins.map(({ location, point }) => {
-            const isSelected = selectedLocation?.name === location.name;
-            const normalizedZoom = Math.max(zoomScale, 1);
-            const pinScale = Math.max(
-              0.9,
-              (isSelected ? 1.18 : 1.08) / Math.pow(normalizedZoom, 0.2),
-            );
-            const selectedRadius = Math.max(6, 10 / Math.sqrt(normalizedZoom));
-
-            return (
-              <g
-                key={location.name}
-                transform={`translate(${point[0]}, ${point[1]})`}
-                className="cursor-pointer"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => selectLocation(location)}
-              >
-                <circle
-                  r={16}
-                  fill="transparent"
-                  onPointerDown={(event) => event.stopPropagation()}
+              {landPath && (
+                <path
+                  d={landPath}
+                  fill={`url(#${landId})`}
+                  stroke="#a3d8c6"
+                  strokeOpacity={0.64}
+                  strokeWidth={0.75}
                 />
-                {isSelected && (
-                  <>
-                    <circle r={selectedRadius} fill="rgba(239,68,68,0.18)" />
-                    <circle
-                      r={selectedRadius + 2.4}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.7)"
-                      strokeWidth={0.9}
-                    />
-                  </>
-                )}
-                <g transform={`scale(${pinScale})`}>
-                  <circle cx="0" cy="-2" r="11" fill="rgba(239,68,68,0.2)" />
-                  <path
-                    d="M0 -10 C5.2 -10 8.8 -6.4 8.8 -2 C8.8 2.4 5.4 6.1 0 13 C-5.4 6.1 -8.8 2.4 -8.8 -2 C-8.8 -6.4 -5.2 -10 0 -10 Z"
-                    fill="#ff4d4f"
-                    stroke="rgba(255,255,255,0.95)"
-                    strokeWidth="1.1"
-                  />
-                  <circle cx="0" cy="-2.7" r="2.25" fill="rgba(255,255,255,0.96)" />
-                </g>
-              </g>
-            );
-          })}
+              )}
+              {bordersPath && (
+                <path d={bordersPath} fill="none" stroke="#0a2939" strokeOpacity={0.6} strokeWidth={0.85} />
+              )}
+              {projectedCountryLabels.map((label) => (
+                <text
+                  key={label.name}
+                  x={label.point[0] + (label.offset?.[0] ?? 0)}
+                  y={label.point[1] + (label.offset?.[1] ?? 0)}
+                  textAnchor={label.align ?? "middle"}
+                  className={styles.countryLabel}
+                >
+                  {label.name}
+                </text>
+              ))}
+            </g>
 
-          {zoomScale >= PIN_LABELS_SHOW_ZOOM &&
-            projectedPins.map(({ location, point }) => (
-              <text
-                key={`${location.name}-label`}
-                x={point[0]}
-                y={point[1] + 18}
-                textAnchor="middle"
-                className="pointer-events-none select-none"
-                fill="rgba(255,255,255,0.9)"
-                fontSize={Math.max(9, 10 / Math.sqrt(Math.max(zoomScale, 1)))}
-                stroke="rgba(0,0,0,0.8)"
-                strokeWidth={2}
-                paintOrder="stroke"
-              >
-                {location.name.split(",")[0]}
-              </text>
-            ))}
-          <path
-            d={spherePath}
-            fill="none"
-            stroke="rgba(103,193,255,0.24)"
-            strokeWidth={7}
-          />
-        </svg>
+            <circle
+              aria-hidden="true"
+              className={styles.globeFocus}
+              cx={MAP_WIDTH / 2}
+              cy={MAP_HEIGHT / 2}
+              r={Math.min(globeRadius - 4, MAP_HEIGHT / 2 - 8)}
+              vectorEffect="non-scaling-stroke"
+            />
+
+            <g>
+              {projectedPins.map(({ location, point: [x, y] }) => {
+                const inView = x >= 0 && x <= MAP_WIDTH && y >= 0 && y <= MAP_HEIGHT;
+                const label = labeledPins.get(location.name);
+                return (
+                  <g
+                    key={location.name}
+                    transform={`translate(${x.toFixed(3)}, ${y.toFixed(3)})`}
+                    className={styles.marker}
+                    data-label={!!label}
+                    data-selected={selectedLocation?.name === location.name}
+                    role="button"
+                    aria-label={location.name}
+                    aria-haspopup="dialog"
+                    tabIndex={inView && !selectedLocation ? 0 : -1}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => selectLocation(location, event.currentTarget)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      selectLocation(location, event.currentTarget);
+                    }}
+                  >
+                    <title>{location.name}</title>
+                    {label?.leader && (
+                      <line
+                        x2={label.leader[0]}
+                        y2={label.leader[1]}
+                        className="pointer-events-none"
+                        stroke="#ff9a9e"
+                        strokeOpacity={0.55}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <g className={styles.markerGlyph} aria-hidden="true">
+                      <circle r={13} fill="transparent" />
+                      <circle r={10} className={styles.markerHalo} />
+                      <circle r={6} className={styles.markerSymbol} />
+                      <circle r={2.2} className={styles.markerCore} />
+                    </g>
+                    <text x={label?.dx ?? 0} y={label?.dy ?? (y > MAP_HEIGHT - 24 ? -16 : 24)} textAnchor="middle" className={styles.pinLabel} aria-hidden="true">
+                      {location.name.split(",")[0]}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
       </div>
-
-    </div>
+    </section>
   );
 }

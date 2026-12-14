@@ -1,0 +1,13 @@
+.project {
+  font-family: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+}
+
+.project :is(h1, h2) {
+  font-family: var(--font-libre-baskerville, "Libre Baskerville"), Georgia, serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.experience {
+  font-family: var(--font-libre-baskerville);
+}

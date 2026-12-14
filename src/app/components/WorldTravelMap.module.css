@@ -1,0 +1,134 @@
+.gallery {
+  --gallery-display: var(--font-libre-baskerville, "Libre Baskerville"), Georgia, serif;
+  --gallery-body: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+  color: #e7f2fc;
+  font-family: var(--gallery-body);
+}
+
+.heading {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.heading h2 {
+  font: 700 clamp(1.5rem, 4vw, 2.4rem) / 1.15 var(--gallery-display);
+  letter-spacing: -0.035em;
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--gallery-panel-line, #ffffff19);
+  border-radius: var(--gallery-panel-radius, 0.85rem);
+  background: var(--gallery-panel-surface, linear-gradient(128deg, #1a171f, #101116));
+}
+
+.viewport {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.viewport > svg {
+  outline: none;
+}
+
+.globeFocus {
+  visibility: hidden;
+  pointer-events: none;
+  fill: none;
+  stroke: #83d9e3;
+  stroke-width: 2px;
+}
+
+.viewport > svg:focus-visible .globeFocus {
+  visibility: visible;
+}
+
+.locationTitle {
+  font-family: var(--gallery-display);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.locationDate {
+  font-family: var(--gallery-body);
+}
+
+.marker {
+  --marker-color: #ff5666;
+  cursor: pointer;
+  outline: none;
+}
+
+.markerHalo {
+  fill: var(--marker-color);
+  opacity: 0.18;
+}
+
+.markerSymbol {
+  fill: #321622;
+  stroke: var(--marker-color);
+  stroke-width: 1.8;
+}
+
+.markerCore {
+  fill: var(--marker-color);
+}
+
+.marker:is(:hover, :focus-visible, [data-selected="true"]) .markerHalo {
+  opacity: 0.38;
+}
+
+.marker:is(:hover, :focus-visible, [data-selected="true"]) .markerSymbol {
+  stroke: #ff9a9e;
+  stroke-width: 2.4;
+}
+
+.pinLabel {
+  pointer-events: none;
+  fill: #f0f8ff;
+  stroke: #07121e;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: 600 12px / 1 var(--gallery-body);
+}
+
+.countryLabel {
+  pointer-events: none;
+  fill: #dcf4f2;
+  stroke: #0b2530;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: 600 16px / 1 var(--gallery-body);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.marker:not([data-label="true"]):not(:hover):not(:focus-visible) .pinLabel {
+  visibility: hidden;
+}
+
+.photoImage {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.photoImage[data-loaded="true"] {
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .markerGlyph {
+    transform: scale(1.2);
+  }
+
+  .countryLabel {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photoImage {
+    transition: none;
+  }
+}

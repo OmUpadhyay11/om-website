@@ -1,13 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Github } from "lucide-react";
 import HeroVideo from "../../components/HeroVideo";
+import styles from "./WorkTypography.module.css";
 
 /** ─── Data model ─────────────────────────────────────────────── */
 type Detail = {
   title: string;
-  org: string;
+  kind?: "experience";
+  org?: string;
   period?: string;
   hero: string;
   summary: string;
@@ -21,12 +23,14 @@ type Detail = {
   layout?: "default" | "alternating" | "adams" | "cnc" | "colourific" | "visionhat" | "humanoid"; // non-default layouts can omit hero and use custom section flow
 };
 
+function typography(data: Detail) {
+  return data.kind === "experience" ? styles.experience : styles.project;
+}
+
 /** ─── Content ────────────────────────────────────────────────── */
 const DETAILS: Record<string, Detail> = {
   integratedflight: {
     title: "Voice Controlled Drone",
-    org: "RedTeamHack",
-    period: "2026 | Project",
     hero: "/IntegratedFlight_Cover.png", // swap to your hero image when ready
     summary:
       'IntegratedFlight is a safety-first drone command and mission control platform built for the Canadian Armed Forces–themed Voice-Driven UxS Hackathon at SAIT. The system lets a single operator issue plain-English voice commands — such as "Alpha take off to 10 meters" or "Fly to the northwest watch tower" — which are parsed by an LLM-powered command brain, validated against hard mission constraints (IFF logic, no-go zones, altitude limits), and executed against a simulated drone stack. The goal was to bridge natural command UX with deterministic safety rules, so operators can act quickly under pressure without bypassing mission-critical safeguards.',
@@ -65,13 +69,11 @@ const DETAILS: Record<string, Detail> = {
 
   "loadcell-experiment": {
     title: "Volt2Force: Load Cell Experiment",
-    org: "ADaMS Lab",
-    period: "2025 | Project",
     hero: "/LoadCellPic_32.png",
     summary:
-      "A complete pipeline for real-time force measurement, from sensor to software. A 2.5k-lb Anyload shear beam load cell feeds an A1A-22B amplifier and LabJack U6 DAQ, while Python handles streaming, visualization, and calibration against known weights to produce a linear voltage-to-force model with accurate, repeatable results.",
+      "A complete pipeline for real-time force measurement, from sensor to software. A 2,500-lb Anyload shear beam load cell feeds an A1A-22B amplifier and LabJack U6 DAQ, while Python handles streaming, visualization, and calibration against known weights to produce a linear voltage-to-force model with accurate, repeatable results.",
     bullets: [
-      "Integrated a 2.5 k-lb Anyload 102ES shear beam load cell into a mechanically mounted fixture using precision alignment methods, ensuring accurate axial load transfer and minimizing installation-induced errors.",
+      "Integrated a 2,500-lb Anyload 102ES shear beam load cell into a mechanically mounted fixture using precision alignment methods, ensuring accurate axial load transfer and minimizing installation-induced errors.",
       "Configured and tuned the A1A-22B analog amplifier to condition millivolt-level strain gauge outputs into a stable voltage signal, enabling high-fidelity input to the LabJack U6 DAQ.",
       "Programmed Python routines to acquire, timestamp, and process continuous DAQ voltage data streams, providing real-time monitoring and calibration-ready datasets.",
       "Derived a voltage-to-force regression model through controlled loading tests and linear curve fitting, achieving a validated calibration curve with reliable force estimation up to ~650 N.",
@@ -84,7 +86,7 @@ const DETAILS: Record<string, Detail> = {
       "Double Shear Beam Load Cell",
       "A1A-22B Amplifier",
       "Force Calibration",
-      "Labjack U6 DAQ",
+      "LabJack U6 DAQ",
       "Python (NumPy)",
       "MATLAB",
       "Real-time Data Processing",
@@ -97,6 +99,7 @@ const DETAILS: Record<string, Detail> = {
 
   "adams-internship": {
     title: "Mechatronics Engineering Intern",
+    kind: "experience",
     org: "Additive Design and Manufacturing Lab",
     period: "May - Aug 2025 | Internship",
     hero: "/Adams_Lab32.png",
@@ -130,8 +133,6 @@ const DETAILS: Record<string, Detail> = {
 
   colourific: {
     title: "Colourific",
-    org: "University of Waterloo",
-    period: "2024 | Project",
     hero: "/Colourific32.png",
     summary:
       "Colourific is an accessibility-focused sorting robot built on LEGO EV3 Mindstorms, fusing color, touch, and IR sensor data to drive coordinated DC and servo motors that classify and transport blocks in real time. A button interface and IR beacon navigation enable autonomous sort cycles, while a rounded, modular chassis makes it safe for children with visual impairments and early-stage cognitive development.",
@@ -139,11 +140,11 @@ const DETAILS: Record<string, Detail> = {
       "Mechanical Design: Built a robust robotic chassis with integrated DC motors and servo actuators to support precise block handling and reliable motion control.",
       "Electrical Integration: Wired and calibrated LEGO EV3 components, ensuring stable power distribution and accurate signal transfer between motors and sensors.",
       "Sensor Setup: Configured EV3 color sensors, touch sensors, and IR guidance to enable accurate block detection, classification, and navigation.",
-      "Software Programming: Developed control logic in RobotC and C++, integrating sensor data processing with motor coordination to achieve 95% sorting accuracy in real time.",
+      "Software Programming: Developed control logic in ROBOTC and C++, integrating sensor data processing with motor coordination to achieve 95% sorting accuracy in real time.",
     ],
     tags: [
       "C++",
-      "RobotC",
+      "ROBOTC",
       "Color Sensing",
       "IR Beacon Navigation",
       "DC Motors",
@@ -163,8 +164,6 @@ const DETAILS: Record<string, Detail> = {
 
   "humanoid-29dof-simulation": {
     title: "29-DOF Humanoid Simulation",
-    org: "",
-    period: "2026 | Project",
     hero: "/Humanoid_Sim.png",
     video: "/humanoid29DOF.mp4",
     summary:
@@ -199,6 +198,7 @@ const DETAILS: Record<string, Detail> = {
 
   robim: {
     title: "Engineering Design Intern",
+    kind: "experience",
     org: "RoBIM Technologies",
     period: "Jan - Apr 2026 | Internship",
     hero: "/robim-hero.png",
@@ -220,7 +220,7 @@ const DETAILS: Record<string, Detail> = {
       "Wireless FTP File Management Development",
       "ABB RobotStudio Simulation",
       "CNC Spindle Integration",
-      "Fusion360 CAD/CAM",
+      "Fusion 360 (CAD/CAM)",
       "FEA for Robotic Systems",
       "Production Optimization + LEAN Manufacturing Methods",
       "Digital I/O Management",
@@ -231,13 +231,11 @@ const DETAILS: Record<string, Detail> = {
   },
 
   "plywood-cutting-project": {
-    title: "6-DOF Robotic Machining",
-    org: "RoBIM Technologies",
-    period: "2026 | Project",
+    title: "Robotic CNC Machining Cell",
     hero: "/plywood-hero.png",
-    video: "/PlywoodCNCTimeLapse.mov",
+    video: "/PlywoodCNCTimeLapse.mp4",
     summary:
-      "This project involved developing a robotic CNC cutting system using a 6-axis ABB industrial robot equipped with a VFD controlled spindle end-effector to machine large plywood sheets. Parts were designed in Fusion 360 and toolpaths were generated using CAM before being translated into ABB RAPID programs and executed on an IRC5 robot controller, with robot motion validated through simulation in ABB RobotStudio. Overall, the robotic workflow reduced production time by roughly 75% compared to traditional manual methods, enabling more efficient and reliable manufacturing of plywood components.",
+      "This project involved developing a robotic CNC cutting system using a 6-axis ABB industrial robot equipped with a VFD-controlled spindle end-effector to machine large plywood sheets. Parts were designed in Fusion 360 and toolpaths were generated using CAM before being translated into ABB RAPID programs and executed on an IRC5 robot controller, with robot motion validated through simulation in ABB RobotStudio. Overall, the robotic workflow reduced production time by roughly 75% compared to traditional manual methods, enabling more efficient and reliable manufacturing of plywood components.",
     bullets: [
       "Designed a robotic CNC cutting system using a 6-axis ABB industrial robot with an IRC5 controller.",
       "Developed CAD models and CAM toolpaths in Autodesk Fusion 360 for plywood machining.",
@@ -249,7 +247,7 @@ const DETAILS: Record<string, Detail> = {
     tags: [
       "ABB RobotStudio",
       "RAPID Programming",
-      "Fusion360 (CAD/CAM)",
+      "Fusion 360 (CAD/CAM)",
       "ABB IRC5",
       "Robotic CNC Machining",
       "TCP Calibration",
@@ -264,8 +262,6 @@ const DETAILS: Record<string, Detail> = {
 
   "VisionHat-project": {
     title: "VisionHat AI",
-    org: "HackED2026",
-    period: "2026 | Project",
     hero: "/visionhat-hero.png",
     summary:
       "VisionHat translates sight into sound. A camera embedded in a hat captures the wearer's field of view, while onboard AI detects surrounding objects and delivers instant audio descriptions, giving visually impaired users a new way to navigate the world.",
@@ -277,7 +273,7 @@ const DETAILS: Record<string, Detail> = {
     ],
     tags: [
       "Raspberry Pi 5",
-      "YoloV8 Ultralytics",
+      "YOLOv8 (Ultralytics)",
       "Computer Vision",
       "Embedded Linux",
       "OpenCV",
@@ -299,11 +295,11 @@ const DETAILS: Record<string, Detail> = {
 
 /** ─── Shared primitives ───────────────────────────────────────── */
 
-function BackButton() {
+function BackButton({ href = "/projects" }: { href?: string }) {
   return (
     <div className="mb-6">
       <Link
-        href="/projects"
+        href={href}
         className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-1.5 text-white transition hover:bg-blue-500 active:bg-blue-700"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -313,36 +309,36 @@ function BackButton() {
   );
 }
 
+function HeaderMeta({
+  org,
+  period,
+  githubUrl,
+  className = "mt-3 text-sm tracking-wide md:text-base",
+}: Pick<Detail, "org" | "period" | "githubUrl"> & { className?: string }) {
+  const subtitle = [org, period].filter(Boolean).join(" • ");
+  if (!subtitle && !githubUrl) return null;
+
+  return (
+    <div className={`flex items-center justify-center gap-2 text-white ${className}`}>
+      {subtitle && <span>{subtitle}</span>}
+      {githubUrl && <GitHubIconLink url={githubUrl} />}
+    </div>
+  );
+}
+
 function PageHeader({
   title,
   org,
   period,
   githubUrl,
-}: {
-  title: string;
-  org: string;
-  period?: string;
-  githubUrl?: string;
-}) {
+}: Pick<Detail, "title" | "org" | "period" | "githubUrl">) {
   return (
     <div className="mb-6 flex justify-center">
       <header className="inline-block max-w-[92vw] rounded-2xl border border-cyan-300/25 bg-gradient-to-b from-cyan-300/[0.08] via-cyan-300/[0.03] to-transparent px-8 py-7 text-center shadow-[0_0_40px_rgba(34,211,238,0.08)]">
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
           {title}
         </h1>
-        <div className="mt-2 flex items-center justify-center gap-2 text-white">
-          <span>
-            {org ? (
-              <>
-                {org}
-                {period ? <span> • {period}</span> : null}
-              </>
-            ) : period ? (
-              <>{period}</>
-            ) : null}
-          </span>
-          {githubUrl ? <GitHubIconLink url={githubUrl} /> : null}
-        </div>
+        <HeaderMeta className="mt-2" org={org} period={period} githubUrl={githubUrl} />
       </header>
     </div>
   );
@@ -352,8 +348,6 @@ function HeroMedia({ data }: { data: Detail }) {
   if (data.video) {
     return (
       <div className="mx-auto mb-10 w-full max-w-4xl overflow-hidden bg-black">
-        {/* Convert .MOV → .mp4 first:
-            ffmpeg -i "public/PlywoodCNCTimeLapse.MOV" -vcodec h264 -acodec aac "public/PlywoodCNCTimeLapse.mp4" */}
         <HeroVideo src={data.video} className="h-auto w-full" />
       </div>
     );
@@ -421,7 +415,7 @@ function AlternatingLayout({ data }: { data: Detail }) {
   const imgs = data.gallery ?? [];
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-black px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-black px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
         <PageHeader
@@ -514,19 +508,21 @@ function AdamsLayout({ data }: { data: Detail }) {
   const imgs = data.gallery ?? [];
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-zinc-900 px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-zinc-900 px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
-        <BackButton />
+        <BackButton href={data.kind === "experience" ? "/experience" : "/projects"} />
 
         <div className="mb-12 flex justify-center">
           <header className="inline-block max-w-[92vw] rounded-2xl border border-cyan-300/25 bg-gradient-to-b from-cyan-300/[0.08] via-cyan-300/[0.03] to-transparent px-8 py-8 text-center shadow-[0_0_40px_rgba(34,211,238,0.08)]">
             <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
               {data.title}
             </h1>
-            <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
-              <span>{data.period}</span>
-              {data.githubUrl ? <GitHubIconLink url={data.githubUrl} /> : null}
-            </div>
+            {(data.period || data.githubUrl) && (
+              <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
+                {data.period && <span>{data.period}</span>}
+                {data.githubUrl && <GitHubIconLink url={data.githubUrl} />}
+              </div>
+            )}
           </header>
         </div>
 
@@ -594,7 +590,7 @@ function CncLayout({ data }: { data: Detail }) {
   const imgs = data.gallery ?? [];
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-zinc-950 px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-zinc-950 px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
 
@@ -603,13 +599,7 @@ function CncLayout({ data }: { data: Detail }) {
             <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
               {data.title}
             </h1>
-            <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
-              <span>
-                {data.org}
-                {data.period ? <span> • {data.period}</span> : null}
-              </span>
-              {data.githubUrl ? <GitHubIconLink url={data.githubUrl} /> : null}
-            </div>
+            <HeaderMeta org={data.org} period={data.period} githubUrl={data.githubUrl} />
           </header>
         </div>
 
@@ -634,9 +624,9 @@ function CncLayout({ data }: { data: Detail }) {
           </div>
           <div className="rounded-xl border border-white/15 bg-zinc-900/70 px-4 py-4 text-center">
             <p className="text-[11px] tracking-[0.16em] text-cyan-200 uppercase">
-              Throughput Gain
+              Production Time
             </p>
-            <p className="mt-1 text-base font-semibold md:text-lg">~75% Faster</p>
+            <p className="mt-1 text-base font-semibold md:text-lg">~75% less</p>
           </div>
         </section>
 
@@ -712,7 +702,7 @@ function ColourificLayout({ data }: { data: Detail }) {
   const imgs = data.gallery ?? [];
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-zinc-950 px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-zinc-950 px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
 
@@ -721,13 +711,7 @@ function ColourificLayout({ data }: { data: Detail }) {
             <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
               {data.title}
             </h1>
-            <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
-              <span>
-                {data.org}
-                {data.period ? <span> • {data.period}</span> : null}
-              </span>
-              {data.githubUrl ? <GitHubIconLink url={data.githubUrl} /> : null}
-            </div>
+            <HeaderMeta org={data.org} period={data.period} githubUrl={data.githubUrl} />
           </header>
         </div>
 
@@ -832,7 +816,7 @@ function VisionHatLayout({ data }: { data: Detail }) {
   );
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-zinc-950 px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-zinc-950 px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
 
@@ -841,13 +825,7 @@ function VisionHatLayout({ data }: { data: Detail }) {
             <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
               {data.title}
             </h1>
-            <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
-              <span>
-                {data.org}
-                {data.period ? <span> • {data.period}</span> : null}
-              </span>
-              {data.githubUrl ? <GitHubIconLink url={data.githubUrl} /> : null}
-            </div>
+            <HeaderMeta org={data.org} period={data.period} githubUrl={data.githubUrl} />
           </header>
         </div>
 
@@ -934,7 +912,7 @@ function HumanoidLayout({ data }: { data: Detail }) {
   );
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-zinc-950 px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-zinc-950 px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
 
@@ -943,10 +921,11 @@ function HumanoidLayout({ data }: { data: Detail }) {
             <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
               {data.title}
             </h1>
-            <div className="mt-3 flex items-center justify-center gap-2 text-sm tracking-wide text-white md:text-base">
-              <span>{data.period}</span>
-              {data.githubUrl ? <GitHubIconLink url={data.githubUrl} /> : null}
-            </div>
+            {data.githubUrl && (
+              <div className="mt-3 flex justify-center">
+                <GitHubIconLink url={data.githubUrl} />
+              </div>
+            )}
           </header>
         </div>
 
@@ -1023,7 +1002,7 @@ function DetailLayout({ data }: { data: Detail }) {
   const imgs = data.gallery ?? [];
 
   return (
-    <main className="font-[family-name:var(--font-libre-baskerville)] min-h-screen bg-black px-6 py-10 text-white">
+    <main className={`${typography(data)} min-h-screen bg-black px-6 py-10 text-white`}>
       <div className="mx-auto w-full max-w-6xl">
         <BackButton />
         <PageHeader
@@ -1114,6 +1093,8 @@ export default async function WorkDetail({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  // Keep the old URL working without publishing the unfinished write-up.
+  if (slug === "robim") redirect("/experience/#experience-title-robim");
   const data = DETAILS[slug];
   if (!data) return notFound();
 
